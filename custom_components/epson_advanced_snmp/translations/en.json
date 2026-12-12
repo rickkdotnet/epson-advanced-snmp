@@ -1,0 +1,102 @@
+{
+  "options": {"step": {"init": {"title": "Configure polling", "data": {"poll_seconds": "Polling interval (seconds, 10–3600)"}}}},
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to an Epson printer",
+        "description": "Use an SNMP-enabled Epson printer and a read-only SNMP v2c community.",
+        "data": {
+          "host": "Hostname or IPv4 address",
+          "community": "SNMP community"
+        }
+      }
+    },
+    "error": {
+      "invalid_host": "Enter a hostname or IPv4 address.",
+      "cannot_connect": "No supported Epson printer responded. Check the address, SNMP settings and community."
+    },
+    "abort": {
+      "already_configured": "This printer is already configured.",
+      "already_in_progress": "This printer is already being configured."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "status": {
+        "name": "Status",
+        "state": {
+          "ready": "Ready",
+          "busy": "Busy",
+          "waiting": "Waiting for attention",
+          "error": "Error",
+          "warning": "Warning",
+          "sleep": "Sleeping",
+          "unknown": "Unknown"
+        }
+      },
+      "error": {
+        "name": "Active errors",
+        "state_attributes": {
+          "codes": {
+            "name": "Codes"
+          },
+          "messages": {
+            "name": "Messages"
+          }
+        }
+      },
+      "warning": {
+        "name": "Active warnings",
+        "state_attributes": {
+          "codes": {
+            "name": "Codes"
+          },
+          "messages": {
+            "name": "Messages"
+          }
+        }
+      },
+      "photo_black": {
+        "name": "Photo black ink"
+      },
+      "black": {
+        "name": "Black ink"
+      },
+      "cyan": {
+        "name": "Cyan ink"
+      },
+      "magenta": {
+        "name": "Magenta ink"
+      },
+      "yellow": {
+        "name": "Yellow ink"
+      },
+      "gray": {
+        "name": "Gray ink"
+      },
+      "maintenance": {
+        "name": "Maintenance box (raw level)"
+      },
+      "pages": {
+        "name": "Total impressions"
+      }
+    },
+    "binary_sensor": {
+      "problem": {
+        "name": "Problem"
+      },
+      "paper_out": {
+        "name": "Out of paper"
+      },
+      "paper_jam": {
+        "name": "Paper jam"
+      },
+      "cover_open": {
+        "name": "Cover"
+      },
+      "active_job": {
+        "name": "Printer reports printing"
+      }
+    }
+  }
+}

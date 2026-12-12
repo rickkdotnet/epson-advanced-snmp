@@ -1,0 +1,12 @@
+"""Constants for Epson Advanced SNMP."""
+
+from datetime import timedelta
+
+from homeassistant.const import Platform
+
+DOMAIN = "epson_advanced_snmp"
+DEFAULT_COMMUNITY = "public"
+UPDATE_INTERVAL = timedelta(seconds=30)
+PLATFORMS = (Platform.SENSOR, Platform.BINARY_SENSOR)
+STATUS_OPTIONS = ("ready", "busy", "waiting", "error", "warning", "sleep", "unknown")
+POLL_SECONDS = "poll_seconds"

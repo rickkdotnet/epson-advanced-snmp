@@ -1,0 +1,32 @@
+# Epson Advanced SNMP for Home Assistant
+
+Read-only local monitoring over SNMP v2c. Tested with the EcoTank ET-8500 and Home Assistant Core 2026.12.2. Other Epson models with Host Resources printer index 1 are eligible for standard telemetry, but are not validated.
+
+## Install on Home Assistant Container
+
+1. Copy `custom_components/epson_advanced_snmp/` into `custom_components/` in the persistent Home Assistant configuration volume.
+2. Restart Home Assistant. Under **Settings → Devices & services → Add integration**, select **Epson Advanced SNMP**.
+3. Enter the printer hostname or IPv4 address and its read-only SNMP community. Ensure that the container can reach the printer on UDP 161.
+4. Open **Configure** on the entry to change the polling interval. The default is 30 seconds; the accepted range is 10–3600 seconds.
+
+`hacs.json` and the component layout are included for a HACS custom repository. This project has not been published or installed through HACS. After publication, add the repository URL under HACS custom repositories with category **Integration**.
+
+SNMP v2c transmits the community in cleartext. Use it on a trusted LAN with a read-only community. Home Assistant stores the community in config-entry data; protect your configuration and backups. Polling sends a grouped GET with one ST2 object and verified monitoring OIDs. It does not send SNMP SETs, request printers to perform jobs, or upload telemetry.
+
+## Interpret the entities
+
+- Printer status combines standard status and error bits with ST2. Specific faults outrank Busy. Paper out or an open cover generally shows Waiting, with the Problem sensor still active. An unknown critical code shows Error. Errors and Warnings expose counts and localized `messages` plus stable `codes` attributes.
+- Six ink percentages use verified ET-8500 color mappings. The maintenance-box entity exposes a **raw level**, not proven remaining capacity.
+- Total impressions counts printed sides, not sheets. The printing binary sensor mirrors `hrPrinterStatus`; it does not prove that a specific job is active. The ET-8500 kept reporting printing between observations, so do not use this entity as a job-completion trigger yet.
+- An SNMP timeout makes entities unavailable. Neither a timeout nor the standard Idle state proves that the printer is asleep. The effect of 30-second SNMP polls on sleep is not yet established.
+- Unverified counter, tray, paper, and job fields are documented rather than exposed. No document names or raw ST2 frames enter Home Assistant state.
+
+## Validate a state on the printer
+
+Run `sh scripts/capture.sh PRINTER_HOST` when the panel shows Idle, Printing, Paper Out, or Cover Open. Capture Paper Jam only if it occurs naturally. Note what the panel says at the time. The script emits numeric telemetry without printing the private ST2 payload. Set `SNMP_COMMUNITY` in your local shell if the read-only community differs from the default.
+
+For sleep testing, let the printer reach sleep without SNMP polling and note how long it takes. Repeat under the same conditions with this integration enabled. Observe the panel or a power meter rather than using SNMP to decide whether it woke up. Disable other printer polls during both runs to avoid mixing causes.
+
+Run the offline suite with `python -m pytest -q` after installing `pytest` and `pysnmp==7.1.22`. To test the full Core path with a real ET-8500, install `homeassistant==2026.12.2` in an isolated Python 3.14 environment and run `python scripts/ha_smoke.py PRINTER_HOST`. The smoke test uses a disposable configuration and asks for the community interactively.
+
+References: [Epson OID evidence](docs/mib.md), [ST2 protocol](docs/st2.md), [upstream review and license comparison](docs/research.md), and [Home Assistant validation](docs/ha-validation.md).

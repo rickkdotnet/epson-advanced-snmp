@@ -1,0 +1,102 @@
+{
+  "options": {"step": {"init": {"title": "Polling instellen", "data": {"poll_seconds": "Pollinginterval (seconden, 10–3600)"}}}},
+  "config": {
+    "step": {
+      "user": {
+        "title": "Verbinden met een Epson-printer",
+        "description": "Gebruik een Epson-printer met SNMP en een alleen-lezen SNMP v2c-community.",
+        "data": {
+          "host": "Hostnaam of IPv4-adres",
+          "community": "SNMP-community"
+        }
+      }
+    },
+    "error": {
+      "invalid_host": "Voer een hostnaam of IPv4-adres in.",
+      "cannot_connect": "Er reageerde geen ondersteunde Epson-printer. Controleer het adres, de SNMP-instellingen en de community."
+    },
+    "abort": {
+      "already_configured": "Deze printer is al geconfigureerd.",
+      "already_in_progress": "Deze printer wordt al geconfigureerd."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "status": {
+        "name": "Status",
+        "state": {
+          "ready": "Gereed",
+          "busy": "Bezig",
+          "waiting": "Wacht op actie",
+          "error": "Fout",
+          "warning": "Waarschuwing",
+          "sleep": "Slaapstand",
+          "unknown": "Onbekend"
+        }
+      },
+      "error": {
+        "name": "Actieve fouten",
+        "state_attributes": {
+          "codes": {
+            "name": "Codes"
+          },
+          "messages": {
+            "name": "Meldingen"
+          }
+        }
+      },
+      "warning": {
+        "name": "Actieve waarschuwingen",
+        "state_attributes": {
+          "codes": {
+            "name": "Codes"
+          },
+          "messages": {
+            "name": "Meldingen"
+          }
+        }
+      },
+      "photo_black": {
+        "name": "Fotozwartinkt"
+      },
+      "black": {
+        "name": "Zwarte inkt"
+      },
+      "cyan": {
+        "name": "Cyaaninkt"
+      },
+      "magenta": {
+        "name": "Magentainkt"
+      },
+      "yellow": {
+        "name": "Gele inkt"
+      },
+      "gray": {
+        "name": "Grijze inkt"
+      },
+      "maintenance": {
+        "name": "Onderhoudsbox (ruwe waarde)"
+      },
+      "pages": {
+        "name": "Totaal aantal afdrukzijden"
+      }
+    },
+    "binary_sensor": {
+      "problem": {
+        "name": "Probleem"
+      },
+      "paper_out": {
+        "name": "Papier op"
+      },
+      "paper_jam": {
+        "name": "Papierstoring"
+      },
+      "cover_open": {
+        "name": "Klep"
+      },
+      "active_job": {
+        "name": "Printer meldt printen"
+      }
+    }
+  }
+}

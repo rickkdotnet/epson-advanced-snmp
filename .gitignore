@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+.pytest_cache/
+*.snmp
+*.walk
+*.bin
+*.pcap*
+*.log
+*epsonmibwalk*
+private-fixtures/
+.ruff_cache/
+.DS_Store
+/epson-advanced-snmp-*.zip

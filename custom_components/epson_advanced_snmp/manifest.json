@@ -1,0 +1,15 @@
+{
+  "domain": "epson_advanced_snmp",
+  "name": "Epson Advanced SNMP",
+  "codeowners": [
+    "@rickkdotnet"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/rickkdotnet/epson-advanced-snmp",
+  "integration_type": "device",
+  "iot_class": "local_polling",
+  "requirements": [
+    "pysnmp==7.1.22"
+  ],
+  "version": "0.1.0"
+}
