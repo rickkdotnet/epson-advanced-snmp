@@ -27,6 +27,22 @@ def request(uri, metadata=False):
     return bytes(data + b'\x03')
 
 
+def _job_text(tag, value):
+    if tag in (0x35, 0x36):  # textWithLanguage / nameWithLanguage
+        if len(value) < 4:
+            return None
+        offset = 2 + struct.unpack_from('!H', value)[0]
+        if offset + 2 > len(value):
+            return None
+        length = struct.unpack_from('!H', value, offset)[0]
+        value = value[offset + 2:]
+        if len(value) != length:
+            return None
+    elif tag not in (0x41, 0x42):
+        return None
+    return value.decode('utf-8', 'replace').strip()[:200]
+
+
 def parse(data, metadata=False):
     if len(data) < 9 or struct.unpack_from('!HI', data, 2)[1] != 1 or data[2] != 0:
         raise ValueError('Invalid Get-Jobs response')
@@ -58,8 +74,8 @@ def parse(data, metadata=False):
         if job is not None and name not in job:
             if tag in (0x21, 0x23) and len(value) == 4:
                 job[name] = int.from_bytes(value, 'big', signed=True)
-            elif metadata and tag in (0x41, 0x42) and name in (b'job-name', b'job-originating-user-name'):
-                job[name] = value.decode('utf-8', 'replace').strip()[:200]
+            elif metadata and name in (b'job-name', b'job-originating-user-name'):
+                job[name] = _job_text(tag, value)
     else:
         raise ValueError('Get-Jobs response has no end tag')
     selected = min((j for j in jobs if j.get(b'job-state') in _PRIORITY),

@@ -44,3 +44,12 @@ def test_missing_or_stopped(jobs, expected):
 def test_truncated_reply():
     with pytest.raises((ValueError, struct.error)):
         ipp.parse(HEADER + job(5, 2)[:-1])
+
+
+def test_epson_name_with_language():
+    localized = b'\x00\x02en\x00\x04Test'
+    frame = HEADER + b'\x02' + attribute(b'job-state', 5, 0x23)
+    frame += attribute(b'job-name', localized, 0x36)
+    frame += attribute(b'job-originating-user-name', localized[:-1], 0x36) + b'\x03'
+    assert ipp.parse(frame, True)['job_name'] == 'Test'
+    assert ipp.parse(frame, True)['job_owner'] is None
