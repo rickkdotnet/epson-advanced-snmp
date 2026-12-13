@@ -71,7 +71,9 @@ def classify(hr_status, st2_status, errors, warnings):
         return 'error'
     if warnings:
         return 'warning'
-    if hr_status in (4, 5):
+    if hr_status == 4:
+        return 'printing'
+    if hr_status == 5:
         return 'busy'
     if hr_status == 3:
         return 'ready'

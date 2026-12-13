@@ -42,7 +42,8 @@
           "warning": "Warning",
           "sleep": "Sleeping",
           "offline": "Offline",
-          "unknown": "Unknown"
+          "unknown": "Unknown",
+          "printing": "Printing"
         }
       },
       "error": {

@@ -36,6 +36,12 @@ async def run(host, community, config_dir, expect_cassette_2=False):
         assert isinstance(data['pages'], int), 'Printer-MIB impressions missing'
         assert all(isinstance(data[key], int) for key in ('black', 'photo_black', 'cyan', 'magenta', 'yellow', 'gray'))
         assert hass.states.async_entity_ids('sensor')
+        sensors = [state for state in hass.states.async_all('sensor')]
+        assert any(state.attributes.get('icon') == 'mdi:printer'
+                   and 'printing' in state.attributes.get('options', []) for state in sensors)
+        ink = [state for state in sensors if state.attributes.get('marker_type') == 'ink']
+        assert len(ink) == 6 and all(state.attributes.get('icon') == 'mdi:water' for state in ink)
+        print('Printer status and six ink sensors expose ha-printer-card discovery attributes')
         assert any('afdrukzijden_huidige_opdracht' in entity_id
                    or 'current_job_impressions' in entity_id
                    for entity_id in hass.states.async_entity_ids('sensor'))

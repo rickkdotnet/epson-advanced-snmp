@@ -15,6 +15,8 @@ from .entity import EpsonEntity
 from .messages import message
 
 PARALLEL_UPDATES = 0
+_INK_COLORS = {"photo_black": "photo black", "black": "black", "cyan": "cyan",
+               "magenta": "magenta", "yellow": "yellow", "gray": "gray"}
 _SUPPLIES = ("photo_black", "black", "cyan", "magenta", "yellow", "gray", "maintenance")
 
 
@@ -41,7 +43,9 @@ async def async_setup_entry(
 
 
 class EpsonStatus(EpsonEntity, SensorEntity):
-    """Printer mode with translated enum states."""
+    """Primary status for the device and printer dashboards."""
+
+    _attr_icon = "mdi:printer"
 
     _attr_device_class = SensorDeviceClass.ENUM
 
@@ -57,9 +61,19 @@ class EpsonStatus(EpsonEntity, SensorEntity):
     @property
     def extra_state_attributes(self):
         row = self.coordinator.data.get("paper_out_input")
-        if self.available and row is not None:
-            return {"paper_out_message": message(self.hass.config.language, "paper_out", row)}
-        return None
+        if not self.available:
+            return None
+        language = self.hass.config.language
+        data = self.coordinator.data
+        attrs = {}
+        if row is not None:
+            attrs["paper_out_message"] = message(language, "paper_out", row)
+        codes = data.get("error") or data.get("warning") or ()
+        if codes:
+            attrs["state_message"] = "; ".join(message(language, code, row) for code in codes)
+        if data.get("paper_out"):
+            attrs["state_reason"] = "media-empty"
+        return attrs or None
 
 
 class EpsonNotifications(EpsonEntity, SensorEntity):
@@ -90,6 +104,12 @@ class EpsonSupply(EpsonEntity, SensorEntity):
 
     _attr_native_unit_of_measurement = PERCENTAGE
     _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_icon = "mdi:water"
+
+    @property
+    def extra_state_attributes(self):
+        color = _INK_COLORS[self.key]
+        return {"marker_type": "ink", "color": color, "description": f"{color.capitalize()} ink"}
 
     @property
     def native_value(self) -> int | None:
@@ -98,6 +118,8 @@ class EpsonSupply(EpsonEntity, SensorEntity):
 
 class EpsonMaintenance(EpsonEntity, SensorEntity):
     """Raw box level with unverified used-versus-remaining direction."""
+
+    _attr_icon = "mdi:tools"
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
@@ -110,6 +132,7 @@ class EpsonPages(EpsonEntity, SensorEntity):
     """Lifetime printer page counter."""
 
     _attr_state_class = SensorStateClass.TOTAL_INCREASING
+    _attr_icon = "mdi:file-document-multiple-outline"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     @property
@@ -119,6 +142,8 @@ class EpsonPages(EpsonEntity, SensorEntity):
 
 class EpsonJobProgress(EpsonEntity, SensorEntity):
     """Completed impressions for the current IPP job."""
+
+    _attr_icon = "mdi:printer-check"
 
     @property
     def native_value(self) -> int | None:

@@ -76,7 +76,7 @@ class EpsonCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             data = await poll(self.client, self.identity)
         except (SNMPError, TimeoutError, OSError) as err:
             raise UpdateFailed("Could not read the printer over SNMP") from err
-        if self.identity.profile.st2_oid and data['status'] in {'busy', 'waiting', 'error', 'warning'}:
+        if self.identity.profile.st2_oid and data['status'] in {'printing', 'busy', 'waiting', 'error', 'warning'}:
             data.update(await read_job(async_get_clientsession(self.hass), self.host,
                                        self.config_entry.options.get(JOB_METADATA, False)))
         return data

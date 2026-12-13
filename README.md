@@ -25,6 +25,8 @@ SNMP v2c transmits the community in cleartext. Use it on a trusted LAN with a re
 
 ## Validate a state on the printer
 
+For `custom:ha-printer-card`, select this device's Printer status sensor as `entity`. The card's automatic suggestion recognizes its `printing` state option and may select another printer first on multi-printer setups. Leave cartridges unset: the card can identify the six same-device ink sensors by their `marker_type` and color attributes. The status exposes `state_message` for faults such as a named empty cassette. Existing entity IDs are retained. The status `printing` now means the printer reports printing; `busy` is reserved for other activity such as warm-up.
+
 The ET-8500 current job sensor uses read-only IPPS Get-Jobs on TCP 631 when the printer reports activity or a fault. It counts completed impressions, not sheets. `current_page` is an estimate (`completed + 1` during processing), and `total_impressions` is included only when reported. Idle, hidden jobs and missing counters do not create a zero reading. Jobs sent outside IPP may not appear in the printer's IPP job list. A failed IPPS request does not interrupt SNMP monitoring.
 
 The printer may use a self-signed certificate: this local IPPS request does not verify its identity and sends no credentials. Use only on a trusted network. Document and owner lookup is off by default. Enable it under Configure to expose the live `document` and `owner` attributes on the print job details sensor if the printer supplies them. The integration excludes these attributes from Recorder; they are still visible to authorized Home Assistant users and automations.

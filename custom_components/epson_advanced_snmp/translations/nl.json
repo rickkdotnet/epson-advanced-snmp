@@ -42,7 +42,8 @@
           "warning": "Waarschuwing",
           "sleep": "Slaapstand",
           "offline": "Offline",
-          "unknown": "Onbekend"
+          "unknown": "Onbekend",
+          "printing": "Afdrukken"
         }
       },
       "error": {
