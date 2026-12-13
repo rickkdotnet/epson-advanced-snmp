@@ -14,7 +14,7 @@ from homeassistant.data_entry_flow import FlowResultType
 DOMAIN = 'epson_advanced_snmp'
 
 
-async def run(host, community, config_dir):
+async def run(host, community, config_dir, expect_cassette_2=False):
     sys.path.insert(0, config_dir)
     hass = HomeAssistant(config_dir)
     loader.async_setup(hass)
@@ -23,7 +23,7 @@ async def run(host, community, config_dir):
         Path(__file__).resolve().parents[1] / 'custom_components', target_is_directory=True,
     )
     try:
-        assert await bootstrap.async_from_config_dict({}, hass)
+        assert await bootstrap.async_from_config_dict({'homeassistant': {'language': 'nl'}}, hass)
         await hass.async_start()
         result = await hass.config_entries.flow.async_init(
             DOMAIN, context={'source': 'user'}, data={'host': host, 'community': community},
@@ -36,6 +36,11 @@ async def run(host, community, config_dir):
         assert isinstance(data['pages'], int), 'Printer-MIB impressions missing'
         assert all(isinstance(data[key], int) for key in ('black', 'photo_black', 'cyan', 'magenta', 'yellow', 'gray'))
         assert hass.states.async_entity_ids('sensor')
+        if expect_cassette_2:
+            assert data['paper_out_input'] == 3
+            errors = [hass.states.get(entity_id) for entity_id in hass.states.async_entity_ids('sensor')]
+            assert any(state and state.attributes.get('messages') == ['Papier op in lade 2'] for state in errors)
+            print('Live error entity: Papier op in lade 2')
         print('Live Home Assistant:', data['status'], '| impressions:', data['pages'], '| maintenance raw:', data.get('maintenance'))
         flow = await hass.config_entries.options.async_init(entry.entry_id)
         opts = await hass.config_entries.options.async_configure(flow['flow_id'], {'poll_seconds': 60})
@@ -51,7 +56,8 @@ async def run(host, community, config_dir):
 if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('host')
+    cli.add_argument('--expect-cassette-2', action='store_true')
     args = cli.parse_args()
     community = getpass.getpass('SNMP community: ')
     with tempfile.TemporaryDirectory(prefix='epson-ha-') as path:
-        asyncio.run(run(args.host, community, path))
+        asyncio.run(run(args.host, community, path, args.expect_cassette_2))

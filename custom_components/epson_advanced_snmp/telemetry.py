@@ -14,6 +14,8 @@ HR_DESC = HR + '2.1.3.'
 PRT_SERIAL = PRT + '5.1.1.17.'
 LIFE_UNIT = PRT + '10.2.1.3.'
 LIFE_COUNT = PRT + '10.2.1.4.'
+ALERT = PRT + '18.1.1.'
+PAPER_OUT = {'paper_out', 'input_tray_empty'}
 
 BIT_NAMES = ('low_paper', 'paper_out', 'low_ink', 'no_ink', 'cover_open',
              'paper_jam', 'offline', 'service_required', 'input_tray_missing',
@@ -22,7 +24,7 @@ BIT_NAMES = ('low_paper', 'paper_out', 'low_ink', 'no_ink', 'cover_open',
 WARNING_BITS = {0, 2, 11, 14}
 WAITING = {'paper_out', 'cover_open', 'input_tray_empty', 'output_full',
            'input_tray_missing', 'output_tray_missing', 'wrong_paper'}
-# Basic documented ST2 conditions. ET-8500 fault captures remain outstanding.
+# ST2 paper out has been verified on the ET-8500.
 ST2_ERRORS = {0x02: 'cover_open', 0x04: 'paper_jam', 0x06: 'paper_out'}
 
 
@@ -60,7 +62,7 @@ def decode_error_bits(value: bytes) -> tuple[tuple[str, ...], tuple[str, ...]]:
 
 
 def classify(hr_status, st2_status, errors, warnings):
-    critical = set(errors) - WAITING - {'offline'}
+    critical = set(errors) - WAITING
     if critical:
         return 'error'
     if set(errors) & WAITING:
@@ -80,6 +82,20 @@ def classify(hr_status, st2_status, errors, warnings):
     return 'unknown'
 
 
+async def paper_out_input(client, index):
+    """Resolve the ET-8500's observed first alert row; never guess a tray."""
+    group, source, code = (f'{ALERT}{column}.{index}.1' for column in (4, 5, 7))
+    try:
+        alert = await client.get([group, source, code])
+    except SNMPError:
+        return None
+    if alert.get(group) == 8 and alert.get(code) == 808:
+        row = alert.get(source)
+        if isinstance(row, int) and 1 <= row <= 5:
+            return row
+    return None
+
+
 async def poll(client, identity: Identity):
     index = str(identity.index)
     hr_status_oid, hr_bits_oid = HR_STATUS + index, HR_BITS + index
@@ -95,6 +111,8 @@ async def poll(client, identity: Identity):
     raw_bits = data.get(hr_bits_oid)
     has_bits = isinstance(raw_bits, bytes) and bool(raw_bits)
     errors, warnings = decode_error_bits(raw_bits) if has_bits else ((), ())
+    offline = 'offline' in errors
+    errors = tuple(code for code in errors if code != 'offline')
     st2 = None
     raw_st2 = data.get(profile.st2_oid)
     if isinstance(raw_st2, bytes):
@@ -105,18 +123,24 @@ async def poll(client, identity: Identity):
             pass
     if st2:
         errors += tuple(ST2_ERRORS.get(code, f'st2_error_{code:02x}') for code in st2.errors)
-        if st2.status == 0 and not errors:
+        if st2.status == 0 and not errors and not offline:
             errors += ('st2_fault',)
         warnings += tuple(f'st2_warning_{code:02x}' for code in st2.warnings)
     errors, warnings = tuple(dict.fromkeys(errors)), tuple(dict.fromkeys(warnings))
     hr_status = data.get(hr_status_oid)
     count = data.get(life_count)
+    paper_out = bool(PAPER_OUT.intersection(errors))
+    input_row = await paper_out_input(client, index) if paper_out and profile.st2_oid else None
+    status = classify(hr_status, st2.status if st2 else None, errors, warnings)
+    if offline and not errors and not warnings:
+        status = 'offline'
     result = {
-        'status': classify(hr_status, st2.status if st2 else None, errors, warnings),
+        'status': status,
         'error': errors if has_bits or st2 or errors else None,
         'warning': warnings if has_bits or st2 or warnings else None,
         'problem': bool(errors) if has_bits or st2 or errors else None,
-        'paper_out': bool({'paper_out', 'input_tray_empty'} & set(errors)) if has_bits or st2 else None,
+        'paper_out': paper_out if has_bits or st2 else None,
+        'paper_out_input': input_row,
         'paper_jam': 'paper_jam' in errors if has_bits or st2 else None,
         'cover_open': 'cover_open' in errors if has_bits or st2 else None,
         'active_job': True if hr_status == 4 else (False if hr_status == 3 else None),

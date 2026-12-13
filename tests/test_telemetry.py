@@ -11,9 +11,10 @@ package.__path__ = [str(Path(__file__).resolve().parents[1] / 'custom_components
 sys.modules[package.__name__] = package
 from _epson_core.snmp import Client, SNMPError
 from _epson_core.telemetry import (
-    HR_BITS, HR_STATUS, LIFE_COUNT, LIFE_UNIT, Identity, decode_error_bits, poll,
+    ALERT, HR_BITS, HR_STATUS, LIFE_COUNT, LIFE_UNIT, Identity, decode_error_bits, poll,
 )
 from _epson_core.profiles import ET8500
+from _epson_core.messages import message
 
 
 class Sample:
@@ -29,10 +30,37 @@ class Sample:
 def test_paper_out_with_offline_overrides_printing():
     sample = Sample({HR_STATUS + '1': 4, HR_BITS + '1': b'\x42'})
     data = asyncio.run(poll(sample, Identity('ET-8500', None, 1, ET8500)))
-    assert data['error'] == ('paper_out', 'offline')
+    assert data['error'] == ('paper_out',)
     assert data['problem'] and data['paper_out']
     assert data['status'] == 'waiting'
-    assert len(sample.calls) == sample.calls[0].count(ET8500.st2_oid) == 1
+    assert len(sample.calls) == 2 and sample.calls[0].count(ET8500.st2_oid) == 1
+    assert data['paper_out_input'] is None
+
+
+def test_real_cassette_2_alert_shape_and_recovery():
+    sample = Sample({HR_STATUS + '1': 1, HR_BITS + '1': b'\x42',
+                     ALERT + '4.1.1': 8, ALERT + '5.1.1': 3, ALERT + '7.1.1': 808})
+    identity = Identity('ET-8500', None, 1, ET8500)
+    data = asyncio.run(poll(sample, identity))
+    assert message('nl', data['error'][0], data['paper_out_input']) == 'Papier op in lade 2'
+    assert message('en', data['error'][0], data['paper_out_input']) == 'Out of paper in cassette 2'
+    sample.data[HR_BITS + '1'] = b'\x02'
+    sample.calls.clear()
+    data = asyncio.run(poll(sample, identity))
+    assert (data['status'], data['problem'], data['error'], data['paper_out_input']) == ('offline', False, (), None)
+    assert len(sample.calls) == 1
+
+
+def test_alert_timeout_keeps_base_paper_error():
+    class AlertTimeout(Sample):
+        async def get(self, oids):
+            if oids[0].startswith(ALERT):
+                raise SNMPError('timeout')
+            return await super().get(oids)
+
+    sample = AlertTimeout({HR_BITS + '1': b'\x42'})
+    data = asyncio.run(poll(sample, Identity('ET-8500', None, 1, ET8500)))
+    assert data['problem'] and data['error'] == ('paper_out',) and data['paper_out_input'] is None
 
 
 def test_multiple_octets_and_unknown_bits():

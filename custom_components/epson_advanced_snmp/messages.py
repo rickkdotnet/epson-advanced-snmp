@@ -33,9 +33,18 @@ _NUMERIC_MESSAGES = {
 _NUMERIC_CODE = re.compile(r"(hr_bit)_([0-9]+)|(st2_error|st2_warning)_([0-9a-f]{2})")
 
 
-def message(language: str, code: str) -> str:
+def message(language: str, code: str, input_row: int | None = None) -> str:
     """Map a condition or numeric code to a human-readable message."""
     index = int(language.lower().replace("_", "-").split("-", 1)[0] == "nl")
+    inputs = {
+        1: ("the rear feeder", "de achterste papierinvoer"),
+        2: ("cassette 1", "lade 1"),
+        3: ("cassette 2", "lade 2"),
+        4: ("the rear manual feed", "de handmatige achterinvoer"),
+        5: ("the CD tray", "de cd-lade"),
+    }
+    if code in {"paper_out", "input_tray_empty"} and input_row in inputs:
+        return ("Out of paper in {}", "Papier op in {}")[index].format(inputs[input_row][index])
     if code in _MESSAGES:
         return _MESSAGES[code][index]
     if match := _NUMERIC_CODE.fullmatch(code):

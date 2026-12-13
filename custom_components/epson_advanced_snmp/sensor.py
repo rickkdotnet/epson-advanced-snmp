@@ -67,9 +67,10 @@ class EpsonNotifications(EpsonEntity, SensorEntity):
         if not self.available or codes is None:
             return None
         language = self.hass.config.language
+        input_row = self.coordinator.data.get("paper_out_input")
         return {
             "codes": list(codes),
-            "messages": [message(language, code) for code in codes],
+            "messages": [message(language, code, input_row) for code in codes],
         }
 
 
