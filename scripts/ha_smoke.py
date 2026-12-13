@@ -47,6 +47,8 @@ async def run(host, community, config_dir, expect_cassette_2=False):
             assert data['paper_out_input'] == 3
             errors = [hass.states.get(entity_id) for entity_id in hass.states.async_entity_ids('sensor')]
             assert any(state and state.attributes.get('messages') == ['Papier op in lade 2'] for state in errors)
+            assert any(state and state.attributes.get('paper_out_message') == 'Papier op in lade 2'
+                       for state in errors)
             print('Live error entity: Papier op in lade 2')
         print('Live Home Assistant:', data['status'], '| impressions:', data['pages'], '| maintenance raw:', data.get('maintenance'))
         flow = await hass.config_entries.options.async_init(entry.entry_id)

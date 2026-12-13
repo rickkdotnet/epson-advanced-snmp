@@ -5,7 +5,7 @@ import asyncio
 from pyasn1.type.univ import Integer
 from pysnmp.hlapi.v1arch.asyncio import (
     CommunityData, SnmpDispatcher,
-    UdpTransportTarget, get_cmd,
+    UdpTransportTarget, get_cmd, next_cmd,
 )
 from pysnmp.proto import rfc1902, rfc1905
 from pysnmp.error import PySnmpError
@@ -28,6 +28,13 @@ class Client:
         self._lock = asyncio.Lock()
 
     async def get(self, oids) -> dict[str, int | bytes]:
+        return await self._query(get_cmd, oids)
+
+    async def get_next(self, oids) -> dict[str, int | bytes]:
+        """Read the next numeric OID for each supplied cursor."""
+        return await self._query(next_cmd, oids)
+
+    async def _query(self, command, oids) -> dict[str, int | bytes]:
         keys = tuple(oids)
         if not keys:
             return {}
@@ -39,7 +46,7 @@ class Client:
                     )
                 if self._dispatcher is None:
                     self._dispatcher = SnmpDispatcher()
-                indication, status, _, values = await get_cmd(
+                indication, status, _, values = await command(
                     self._dispatcher, self._auth, self._target,
                     *((rfc1902.ObjectName(oid), rfc1902.Null('')) for oid in keys),
                     lookupMib=False,

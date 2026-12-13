@@ -26,6 +26,12 @@ class Sample:
         self.calls.append(oids)
         return {oid: self.data[oid] for oid in oids if oid in self.data}
 
+    async def get_next(self, oids):
+        self.calls.append(oids)
+        rows = [key for key in sorted(self.data) if key.startswith(ALERT)]
+        keys = [next((key for key in rows if key > oid), None) for oid in oids]
+        return {key: self.data[key] for key in keys if key is not None}
+
 
 def test_paper_out_with_offline_overrides_printing():
     sample = Sample({HR_STATUS + '1': 4, HR_BITS + '1': b'\x42'})
@@ -39,7 +45,7 @@ def test_paper_out_with_offline_overrides_printing():
 
 def test_real_cassette_2_alert_shape_and_recovery():
     sample = Sample({HR_STATUS + '1': 1, HR_BITS + '1': b'\x42',
-                     ALERT + '4.1.1': 8, ALERT + '5.1.1': 3, ALERT + '7.1.1': 808})
+                     ALERT + '4.1.2': 8, ALERT + '5.1.2': 3, ALERT + '7.1.2': 808})
     identity = Identity('ET-8500', None, 1, ET8500)
     data = asyncio.run(poll(sample, identity))
     assert message('nl', data['error'][0], data['paper_out_input']) == 'Papier op in lade 2'
@@ -53,10 +59,8 @@ def test_real_cassette_2_alert_shape_and_recovery():
 
 def test_alert_timeout_keeps_base_paper_error():
     class AlertTimeout(Sample):
-        async def get(self, oids):
-            if oids[0].startswith(ALERT):
-                raise SNMPError('timeout')
-            return await super().get(oids)
+        async def get_next(self, oids):
+            raise SNMPError('timeout')
 
     sample = AlertTimeout({HR_BITS + '1': b'\x42'})
     data = asyncio.run(poll(sample, Identity('ET-8500', None, 1, ET8500)))

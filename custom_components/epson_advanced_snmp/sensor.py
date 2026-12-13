@@ -54,6 +54,13 @@ class EpsonStatus(EpsonEntity, SensorEntity):
         value = self.coordinator.data.get(self.key)
         return value if value in STATUS_OPTIONS else "unknown"
 
+    @property
+    def extra_state_attributes(self):
+        row = self.coordinator.data.get("paper_out_input")
+        if self.available and row is not None:
+            return {"paper_out_message": message(self.hass.config.language, "paper_out", row)}
+        return None
+
 
 class EpsonNotifications(EpsonEntity, SensorEntity):
     """Count active notifications; expose stable codes and localized messages."""

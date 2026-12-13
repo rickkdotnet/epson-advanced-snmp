@@ -20,7 +20,7 @@ SNMP v2c transmits the community in cleartext. Use it on a trusted LAN with a re
 - Total impressions counts printed sides, not sheets. The printing binary sensor mirrors `hrPrinterStatus`; it does not prove that a specific job is active. The ET-8500 kept reporting printing between observations, so do not use this entity as a job-completion trigger yet.
 - An SNMP timeout makes entities unavailable. Neither a timeout nor the standard Idle state proves that the printer is asleep. The effect of 30-second SNMP polls on sleep is not yet established.
 - An SNMP offline bit alone produces an Offline status, not a printer error. The integration does not send push notifications. For your own notification automation, trigger on the Problem binary sensor changing to `on`, not on any status change or on `unavailable`.
-- On an ET-8500 paper-out event, one extra grouped GET checks the first Printer-MIB alert row. When that row identifies an input, the Errors sensor includes the input name in its localized `messages` attribute. Otherwise it keeps the generic paper-out message.
+- On an ET-8500 paper-out event, a bounded GETNEXT lookup checks current Printer-MIB alert rows without assuming a fixed alert index. When an alert identifies an input, the Errors sensor includes its name in `messages` and Printer status exposes the same text in `paper_out_message`. Otherwise the generic paper-out message remains.
 - Unverified counter, tray, paper, and job fields are documented rather than exposed. No document names or raw ST2 frames enter Home Assistant state.
 
 ## Validate a state on the printer

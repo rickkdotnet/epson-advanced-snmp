@@ -83,16 +83,24 @@ def classify(hr_status, st2_status, errors, warnings):
 
 
 async def paper_out_input(client, index):
-    """Resolve the ET-8500's observed first alert row; never guess a tray."""
-    group, source, code = (f'{ALERT}{column}.{index}.1' for column in (4, 5, 7))
+    """Find a matching alert even when the printer increments its row index."""
+    bases = [f'{ALERT}{column}.{index}' for column in (4, 5, 7)]
+    cursors = bases
     try:
-        alert = await client.get([group, source, code])
+        for _ in range(4):
+            alert = await client.get_next(cursors)
+            keys = [next((key for key in alert if key.startswith(base + '.')), None)
+                    for base in bases]
+            if None in keys or keys == cursors:
+                return None
+            if len({key.rsplit('.', 1)[1] for key in keys}) != 1:
+                return None
+            group, row, code = (alert[key] for key in keys)
+            if group == 8 and code == 808 and isinstance(row, int) and 1 <= row <= 5:
+                return row
+            cursors = keys
     except SNMPError:
         return None
-    if alert.get(group) == 8 and alert.get(code) == 808:
-        row = alert.get(source)
-        if isinstance(row, int) and 1 <= row <= 5:
-            return row
     return None
 
 
