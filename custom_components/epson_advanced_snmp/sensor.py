@@ -10,7 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import EpsonConfigEntry
-from .const import STATUS_OPTIONS
+from .const import JOB_METADATA, STATUS_OPTIONS
 from .entity import EpsonEntity
 from .messages import message
 
@@ -32,6 +32,10 @@ async def async_setup_entry(
             *(EpsonSupply(coordinator, key) for key in _SUPPLIES if key != "maintenance"),
             EpsonMaintenance(coordinator, "maintenance"),
             EpsonPages(coordinator, "pages"),
+            *([EpsonJobProgress(coordinator, "job_impressions")]
+              if coordinator.identity.profile.st2_oid else []),
+            *([EpsonJobDetails(coordinator, "job_details")]
+              if coordinator.identity.profile.st2_oid and entry.options.get(JOB_METADATA) else []),
         ]
     )
 
@@ -104,3 +108,41 @@ class EpsonPages(EpsonEntity, SensorEntity):
     @property
     def native_value(self) -> int | None:
         return self.coordinator.data.get(self.key)
+
+
+class EpsonJobProgress(EpsonEntity, SensorEntity):
+    """Completed impressions for the current IPP job."""
+
+    @property
+    def native_value(self) -> int | None:
+        return self.coordinator.data.get(self.key)
+
+    @property
+    def extra_state_attributes(self):
+        if not self.available:
+            return None
+        data = self.coordinator.data
+        return {key: data[field] for key, field in
+                (("total_impressions", "job_total"), ("current_page", "job_current_page"))
+                if data.get(field) is not None} or None
+
+
+class EpsonJobDetails(EpsonEntity, SensorEntity):
+    """Opt-in live job metadata; exclude private attributes from Recorder."""
+
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = ["reported"]
+    _unrecorded_attributes = frozenset({"document", "owner"})
+
+    @property
+    def native_value(self):
+        return "reported" if self.extra_state_attributes else None
+
+    @property
+    def extra_state_attributes(self):
+        if not self.available:
+            return None
+        data = self.coordinator.data
+        return {key: data[field] for key, field in
+                (("document", "job_name"), ("owner", "job_owner")) if data.get(field)} or None

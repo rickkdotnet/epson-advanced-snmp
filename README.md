@@ -25,6 +25,10 @@ SNMP v2c transmits the community in cleartext. Use it on a trusted LAN with a re
 
 ## Validate a state on the printer
 
+The ET-8500 current job sensor uses read-only IPPS Get-Jobs on TCP 631 when the printer reports activity or a fault. It counts completed impressions, not sheets. `current_page` is an estimate (`completed + 1` during processing), and `total_impressions` is included only when reported. Idle, hidden jobs and missing counters do not create a zero reading. Jobs sent outside IPP may not appear in the printer's IPP job list. A failed IPPS request does not interrupt SNMP monitoring.
+
+The printer may use a self-signed certificate: this local IPPS request does not verify its identity and sends no credentials. Use only on a trusted network. Document and owner lookup is off by default. Enable it under Configure to expose the live `document` and `owner` attributes on the print job details sensor if the printer supplies them. The integration excludes these attributes from Recorder; they are still visible to authorized Home Assistant users and automations.
+
 Run `sh scripts/capture.sh PRINTER_HOST` when the panel shows Idle, Printing, Paper Out, or Cover Open. Capture Paper Jam only if it occurs naturally. Note what the panel says at the time. The script emits numeric telemetry without printing the private ST2 payload. Set `SNMP_COMMUNITY` in your local shell if the read-only community differs from the default.
 
 For sleep testing, let the printer reach sleep without SNMP polling and note how long it takes. Repeat under the same conditions with this integration enabled. Observe the panel or a power meter rather than using SNMP to decide whether it woke up. Disable other printer polls during both runs to avoid mixing causes.

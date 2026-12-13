@@ -1,0 +1,12 @@
+{
+    NAME "Read active job progress without requesting document or owner names"
+    OPERATION Get-Jobs
+    GROUP operation-attributes-tag
+    ATTR charset attributes-charset utf-8
+    ATTR naturalLanguage attributes-natural-language en
+    ATTR uri printer-uri $uri
+    ATTR keyword which-jobs not-completed
+    ATTR boolean my-jobs false
+    ATTR keyword requested-attributes job-id,job-state,job-impressions,job-impressions-completed,job-media-sheets,job-media-sheets-completed
+    STATUS successful-ok
+}

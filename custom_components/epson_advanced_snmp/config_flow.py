@@ -16,7 +16,7 @@ from homeassistant.helpers.selector import (
     TextSelectorType,
 )
 
-from .const import DEFAULT_COMMUNITY, DOMAIN, POLL_SECONDS, UPDATE_INTERVAL
+from .const import DEFAULT_COMMUNITY, DOMAIN, JOB_METADATA, POLL_SECONDS, UPDATE_INTERVAL
 from .coordinator import CONF_COMMUNITY, printer_id
 from .snmp import Client, SNMPError
 from .telemetry import identify
@@ -103,5 +103,6 @@ class EpsonOptionsFlow(OptionsFlowWithReload):
                 vol.Required(POLL_SECONDS, default=self.config_entry.options.get(
                     POLL_SECONDS, int(UPDATE_INTERVAL.total_seconds()),
                 )): vol.All(vol.Coerce(int), vol.Range(min=10, max=3600)),
+                vol.Optional(JOB_METADATA, default=self.config_entry.options.get(JOB_METADATA, False)): bool,
             }),
         )

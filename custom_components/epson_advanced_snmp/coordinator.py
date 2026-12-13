@@ -8,10 +8,12 @@ from typing import TYPE_CHECKING, Any
 
 from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .const import DEFAULT_COMMUNITY, DOMAIN, POLL_SECONDS, UPDATE_INTERVAL
+from .const import DEFAULT_COMMUNITY, DOMAIN, JOB_METADATA, POLL_SECONDS, UPDATE_INTERVAL
+from .ipp import read_job
 from .snmp import Client, SNMPError
 from .telemetry import identify, poll
 
@@ -71,6 +73,10 @@ class EpsonCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def _async_update_data(self) -> dict[str, Any]:
         """Fetch one normalized snapshot; poll failures mark entities unavailable."""
         try:
-            return await poll(self.client, self.identity)
+            data = await poll(self.client, self.identity)
         except (SNMPError, TimeoutError, OSError) as err:
             raise UpdateFailed("Could not read the printer over SNMP") from err
+        if self.identity.profile.st2_oid and data['status'] in {'busy', 'waiting', 'error', 'warning'}:
+            data.update(await read_job(async_get_clientsession(self.hass), self.host,
+                                       self.config_entry.options.get(JOB_METADATA, False)))
+        return data

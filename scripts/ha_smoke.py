@@ -36,6 +36,13 @@ async def run(host, community, config_dir, expect_cassette_2=False):
         assert isinstance(data['pages'], int), 'Printer-MIB impressions missing'
         assert all(isinstance(data[key], int) for key in ('black', 'photo_black', 'cyan', 'magenta', 'yellow', 'gray'))
         assert hass.states.async_entity_ids('sensor')
+        assert any('afdrukzijden_huidige_opdracht' in entity_id
+                   or 'current_job_impressions' in entity_id
+                   for entity_id in hass.states.async_entity_ids('sensor'))
+        from homeassistant.helpers.aiohttp_client import async_get_clientsession
+        from custom_components.epson_advanced_snmp.ipp import read_job
+        assert 'job_impressions' in await read_job(async_get_clientsession(hass), host)
+        print('Live IPPS Get-Jobs and job sensor registration passed')
         if expect_cassette_2:
             assert data['paper_out_input'] == 3
             errors = [hass.states.get(entity_id) for entity_id in hass.states.async_entity_ids('sensor')]
@@ -43,10 +50,15 @@ async def run(host, community, config_dir, expect_cassette_2=False):
             print('Live error entity: Papier op in lade 2')
         print('Live Home Assistant:', data['status'], '| impressions:', data['pages'], '| maintenance raw:', data.get('maintenance'))
         flow = await hass.config_entries.options.async_init(entry.entry_id)
-        opts = await hass.config_entries.options.async_configure(flow['flow_id'], {'poll_seconds': 60})
+        opts = await hass.config_entries.options.async_configure(
+            flow['flow_id'], {'poll_seconds': 60, 'job_metadata': True},
+        )
         assert opts['type'] == FlowResultType.CREATE_ENTRY
         await hass.async_block_till_done()
         assert entry.runtime_data.update_interval.total_seconds() == 60
+        assert any('details_huidige_printopdracht' in entity_id
+                   or 'current_print_job_details' in entity_id
+                   for entity_id in hass.states.async_entity_ids('sensor'))
         assert await hass.config_entries.async_unload(entry.entry_id)
         print('Options reload (60 s) and unload passed')
     finally:
