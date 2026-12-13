@@ -23,8 +23,9 @@ def job(state, done):
             + attribute(b'job-originating-user-name', b'Test owner', 0x42))
 
 
-def test_active_before_queued_and_metadata_opt_in():
-    frame = HEADER + job(3, 0) + job(6, 2) + job(5, 3) + b'\x03'
+@pytest.mark.parametrize('buffer', [bytes, bytearray])
+def test_active_before_queued_and_metadata_opt_in(buffer):
+    frame = buffer(HEADER + job(3, 0) + job(6, 2) + job(5, 3) + b'\x03')
     data = ipp.parse(frame)
     assert (data['job_impressions'], data['job_current_page'], data['job_total']) == (3, 4, 8)
     assert data['job_name'] is data['job_owner'] is None

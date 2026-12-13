@@ -7,9 +7,10 @@
   "config_flow": true,
   "documentation": "https://github.com/rickkdotnet/epson-advanced-snmp",
   "integration_type": "device",
+  "issue_tracker": "https://github.com/rickkdotnet/epson-advanced-snmp/issues",
   "iot_class": "local_polling",
   "requirements": [
     "pysnmp==7.1.22"
   ],
-  "version": "0.1.3"
+  "version": "0.1.4"
 }

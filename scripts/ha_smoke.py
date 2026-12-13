@@ -6,7 +6,7 @@ from pathlib import Path
 import sys
 import tempfile
 
-from homeassistant import bootstrap, loader
+from homeassistant import block_async_io, bootstrap, loader
 
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
@@ -65,11 +65,19 @@ async def run(host, community, config_dir, expect_cassette_2=False):
         await hass.async_stop(force=True)
 
 
+async def run_disposable(host, community, expect_cassette_2):
+    temporary = await asyncio.to_thread(tempfile.TemporaryDirectory, prefix='epson-ha-')
+    try:
+        await run(host, community, temporary.name, expect_cassette_2)
+    finally:
+        await asyncio.to_thread(temporary.cleanup)
+
+
 if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('host')
     cli.add_argument('--expect-cassette-2', action='store_true')
     args = cli.parse_args()
     community = getpass.getpass('SNMP community: ')
-    with tempfile.TemporaryDirectory(prefix='epson-ha-') as path:
-        asyncio.run(run(args.host, community, path, args.expect_cassette_2))
+    block_async_io.enable()
+    asyncio.run(run_disposable(args.host, community, args.expect_cassette_2))

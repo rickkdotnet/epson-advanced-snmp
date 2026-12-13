@@ -3,8 +3,8 @@
 import asyncio
 
 from pyasn1.type.univ import Integer
-from pysnmp.hlapi.v3arch.asyncio import (
-    CommunityData, ContextData, ObjectIdentity, ObjectType, SnmpEngine,
+from pysnmp.hlapi.v1arch.asyncio import (
+    CommunityData, SnmpDispatcher,
     UdpTransportTarget, get_cmd,
 )
 from pysnmp.proto import rfc1902, rfc1905
@@ -23,7 +23,7 @@ class Client:
         self._port = port
         self._timeout = timeout
         self._retries = retries
-        self._engine = None
+        self._dispatcher = None
         self._target = None
         self._lock = asyncio.Lock()
 
@@ -37,11 +37,12 @@ class Client:
                     self._target = await UdpTransportTarget.create(
                         (self._host, self._port), timeout=self._timeout, retries=self._retries,
                     )
-                if self._engine is None:
-                    self._engine = SnmpEngine()
+                if self._dispatcher is None:
+                    self._dispatcher = SnmpDispatcher()
                 indication, status, _, values = await get_cmd(
-                    self._engine, self._auth, self._target, ContextData(),
-                    *(ObjectType(ObjectIdentity(oid)) for oid in keys), lookupMib=False,
+                    self._dispatcher, self._auth, self._target,
+                    *((rfc1902.ObjectName(oid), rfc1902.Null('')) for oid in keys),
+                    lookupMib=False,
                 )
             except (OSError, PySnmpError) as exc:
                 raise SNMPError('SNMP transport failed') from exc
@@ -60,7 +61,7 @@ class Client:
 
     async def close(self):
         async with self._lock:
-            if self._engine is not None:
-                self._engine.close_dispatcher()
-                self._engine = None
+            if self._dispatcher is not None:
+                self._dispatcher.close()
+                self._dispatcher = None
             self._target = None

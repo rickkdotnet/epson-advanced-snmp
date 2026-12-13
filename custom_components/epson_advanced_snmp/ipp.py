@@ -63,7 +63,7 @@ def parse(data, metadata=False):
         size = struct.unpack_from('!H', data, offset)[0]
         offset += 2
         if size:
-            name = data[offset:offset + size]
+            name = bytes(data[offset:offset + size])
         offset += size
         size = struct.unpack_from('!H', data, offset)[0]
         offset += 2
