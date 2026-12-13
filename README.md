@@ -15,6 +15,8 @@ SNMP v2c transmits the community in cleartext. Use it on a trusted LAN with a re
 
 ## Interpret the entities
 
+When Ready, status, error bits and ST2 are still read at the configured interval (30 seconds by default); the lifetime counter and fallback consumable OIDs are read on the first poll at or after five minutes. Last known slow values stay visible between those polls, and ink carried by ST2 stays current. Activity or a fault switches back to full polling. A wake or paper-out transition is not delayed by the slow interval.
+
 - Printer status combines standard status and error bits with ST2. Specific faults outrank Busy. Paper out or an open cover generally shows Waiting, with the Problem sensor still active. An unknown critical code shows Error. Errors and Warnings expose counts and localized `messages` plus stable `codes` attributes.
 - Six ink percentages use verified ET-8500 color mappings. The maintenance-box entity exposes a **raw level**, not proven remaining capacity.
 - Total impressions counts printed sides, not sheets. The printing binary sensor mirrors `hrPrinterStatus`; it does not prove that a specific job is active. The ET-8500 kept reporting printing between observations, so do not use this entity as a job-completion trigger yet.

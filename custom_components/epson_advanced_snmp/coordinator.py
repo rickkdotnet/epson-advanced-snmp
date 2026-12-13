@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from datetime import timedelta
+from time import monotonic
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.const import CONF_HOST
@@ -49,6 +50,7 @@ class EpsonCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             always_update=False,
         )
         self.host = entry.data[CONF_HOST]
+        self._last_full_poll = float('-inf')
         self.client = Client(
             self.host, entry.data.get(CONF_COMMUNITY, DEFAULT_COMMUNITY)
         )
@@ -73,7 +75,14 @@ class EpsonCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def _async_update_data(self) -> dict[str, Any]:
         """Fetch one normalized snapshot; poll failures mark entities unavailable."""
         try:
-            data = await poll(self.client, self.identity)
+            previous = self.data if self.last_update_success and self.data else {}
+            idle_cache = previous if previous.get('status') == 'ready' else None
+            now = monotonic()
+            refresh_idle = now - self._last_full_poll >= 300
+            data = await poll(self.client, self.identity, idle_cache=idle_cache,
+                              refresh_idle=refresh_idle)
+            if idle_cache is None or refresh_idle:
+                self._last_full_poll = now
         except (SNMPError, TimeoutError, OSError) as err:
             raise UpdateFailed("Could not read the printer over SNMP") from err
         if self.identity.profile.st2_oid and data['status'] in {'printing', 'busy', 'waiting', 'error', 'warning'}:

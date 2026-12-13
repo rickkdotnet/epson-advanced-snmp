@@ -83,6 +83,21 @@ def test_missing_not_zero_and_count_requires_impressions(bits, unit, expected):
     assert data['problem'] is (False if bits else None)
 
 
+def test_idle_poll_skips_slow_oids_but_refreshes_on_print_transition():
+    identity = Identity('ET-8500', None, 1, ET8500)
+    sample = Sample({HR_STATUS + '1': 3, HR_BITS + '1': b'\x00',
+                     LIFE_UNIT + '1.1': 7, LIFE_COUNT + '1.1': 110})
+    cached = {'pages': 100, 'gray': 94}
+    idle = asyncio.run(poll(sample, identity, idle_cache=cached, refresh_idle=False))
+    assert (idle['pages'], idle['gray']) == (100, 94)
+    assert sample.calls == [[HR_STATUS + '1', HR_BITS + '1', ET8500.st2_oid]]
+    sample.calls.clear()
+    sample.data[HR_STATUS + '1'] = 4
+    printing = asyncio.run(poll(sample, identity, idle_cache=idle, refresh_idle=False))
+    assert (printing['status'], printing['pages']) == ('printing', 110)
+    assert len(sample.calls) == 2 and ET8500.st2_oid not in sample.calls[1]
+
+
 def test_empty_reply():
     with pytest.raises(SNMPError):
         asyncio.run(poll(Sample({}), Identity('ET-8500', None, 1, ET8500)))

@@ -106,15 +106,18 @@ async def paper_out_input(client, index):
     return None
 
 
-async def poll(client, identity: Identity):
+async def poll(client, identity: Identity, *, idle_cache=None, refresh_idle=True):
     index = str(identity.index)
     hr_status_oid, hr_bits_oid = HR_STATUS + index, HR_BITS + index
     life_count, life_unit = LIFE_COUNT + index + '.1', LIFE_UNIT + index + '.1'
     profile = identity.profile
-    oids = [hr_status_oid, hr_bits_oid, life_count, life_unit]
+    meters = [life_count, life_unit, *(oid for _, oid in profile.supplies)]
+    compact = idle_cache is not None and not refresh_idle
+    oids = [hr_status_oid, hr_bits_oid]
     if profile.st2_oid:
         oids.append(profile.st2_oid)
-    oids.extend(oid for _, oid in profile.supplies)
+    if not compact:
+        oids.extend(meters)
     data = await client.get(oids)
     if not data:
         raise SNMPError('No usable printer values returned')
@@ -138,12 +141,19 @@ async def poll(client, identity: Identity):
         warnings += tuple(f'st2_warning_{code:02x}' for code in st2.warnings)
     errors, warnings = tuple(dict.fromkeys(errors)), tuple(dict.fromkeys(warnings))
     hr_status = data.get(hr_status_oid)
-    count = data.get(life_count)
     paper_out = bool(PAPER_OUT.intersection(errors))
     input_row = await paper_out_input(client, index) if paper_out and profile.st2_oid else None
     status = classify(hr_status, st2.status if st2 else None, errors, warnings)
     if offline and not errors and not warnings:
         status = 'offline'
+    if compact and status != 'ready' and status != 'offline':
+        try:
+            data.update(await client.get(meters))
+            compact = False
+        except SNMPError:
+            # A failed supplemental read must not hide a new status or fault.
+            pass
+    count = data.get(life_count)
     result = {
         'status': status,
         'error': errors if has_bits or st2 or errors else None,
@@ -163,5 +173,10 @@ async def poll(client, identity: Identity):
     for name, oid in profile.supplies:
         value = data.get(oid)
         if isinstance(value, int) and 0 <= value <= 100:
-            result[name] = value
+            result.setdefault(name, value)
+    if compact and idle_cache is not None:
+        result['pages'] = idle_cache.get('pages')
+        if profile.supplies:
+            for name, _ in profile.supplies:
+                result.setdefault(name, idle_cache.get(name))
     return result
